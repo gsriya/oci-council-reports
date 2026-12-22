@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Report a problem</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; color: #1f2328; }
+  form { display: grid; gap: .5rem; margin-bottom: 1.5rem; }
+  textarea, input, button { font: inherit; padding: .5rem; }
+  button { background: #c74634; color: #fff; border: 0; border-radius: 4px; cursor: pointer; }
+  table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+  th, td { border-bottom: 1px solid #ddd; padding: .4rem; text-align: left; }
+  .urgent { color: #b42318; font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>Report a problem</h1>
+<form id="f">
+  <textarea id="text" rows="3" placeholder="What's the problem and where exactly?" required></textarea>
+  <input id="ward" placeholder="Ward (e.g. Deptford)" required>
+  <button>Send report</button>
+</form>
+<p id="msg"></p>
+<h2>Hotspots</h2>
+<table><thead><tr><th>Ward</th><th>Category</th><th>Reports</th><th>Urgent</th></tr></thead><tbody id="hot"></tbody></table>
+<h2>All reports</h2>
+<table><thead><tr><th>Report</th><th>Ward</th><th>Department</th><th>Priority</th></tr></thead><tbody id="rows"></tbody></table>
+<script>
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+async function load() {
+  const hot = await (await fetch("/hotspots")).json();
+  document.getElementById("hot").innerHTML = hot.map(h =>
+    `<tr><td>${esc(h.ward)}</td><td>${esc(h.category)}</td><td>${h.n}</td><td>${h.urgent}</td></tr>`).join("");
+  const rows = await (await fetch("/reports")).json();
+  document.getElementById("rows").innerHTML = rows.map(r =>
+    `<tr><td>${esc(r.text)}${r.needs_review ? " (check)" : ""}</td><td>${esc(r.ward)}</td><td>${esc(r.department)}</td><td class="${r.priority}">${r.priority}</td></tr>`).join("");
+}
+document.getElementById("f").onsubmit = async e => {
+  e.preventDefault();
+  const body = { text: document.getElementById("text").value, ward: document.getElementById("ward").value };
+  const r = await fetch("/reports", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const d = await r.json();
+  document.getElementById("msg").textContent = r.ok ? `Sent to ${d.department} (${d.priority})` : d.detail;
+  if (r.ok) e.target.reset();
+  load();
+};
+load();
+</script>
+</body>
+</html>
